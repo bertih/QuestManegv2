@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciador de Questões - Alta Performance</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
+        :root {
+            --bg-dark: #0B1120;
+            --bg-card: #1E293B;
+            --primary: #3B82F6;
+            --primary-hover: #2563EB;
+            --text-main: #F8FAFC;
+            --text-muted: #94A3B8;
+            --success: #10B981;
+            --danger: #EF4444;
+            --border-radius: 12px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        
+        body { background-color: var(--bg-dark); color: var(--text-main); line-height: 1.6; padding: 20px; display: flex; justify-content: center; }
+        
+        .container { max-width: 800px; width: 100%; }
+        
+        .card { background-color: var(--bg-card); padding: 30px; border-radius: var(--border-radius); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5); margin-bottom: 20px; }
+        
+        h1, h2 { color: var(--text-main); margin-bottom: 15px; }
+        
+        input, textarea, button { width: 100%; padding: 12px; margin-bottom: 15px; border-radius: 8px; border: 1px solid #334155; background-color: #0F172A; color: var(--text-main); font-size: 16px; }
+        input:focus, textarea:focus { outline: none; border-color: var(--primary); }
+        
+        button { background-color: var(--primary); color: white; border: none; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        button:hover { background-color: var(--primary-hover); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .btn-secondary { background-color: #475569; }
+        .btn-secondary:hover { background-color: #334155; }
+        
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        
+        /* Quiz Interface */
+        #quiz-screen, #history-screen { display: none; }
+        
+        .question-text { font-size: 1.2rem; font-weight: 600; margin-bottom: 20px; }
+        
+        .option-btn { text-align: left; background-color: #0F172A; border: 2px solid #334155; margin-bottom: 10px; }
+        .option-btn:hover { background-color: #1E293B; border-color: var(--primary); }
+        .option-btn.correct { background-color: rgba(16, 185, 129, 0.2); border-color: var(--success); }
+        .option-btn.wrong { background-color: rgba(239, 68, 68, 0.2); border-color: var(--danger); }
+        
+        .feedback { font-weight: bold; margin-top: 15px; padding: 15px; border-radius: 8px; display: none; }
+        .feedback.success { background-color: rgba(16, 185, 129, 0.2); color: var(--success); }
+        .feedback.error { background-color: rgba(239, 68, 68, 0.2); color: var(--danger); }
+
+        .history-item { background: #0F172A; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid var(--primary); }
+        .history-stats { display: flex; justify-content: space-between; font-size: 0.9rem; color: var(--text-muted); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="setup-screen" class="card">
+        <h1>📚 Gerenciador de Questões</h1>
+        <p style="color: var(--text-muted); margin-bottom: 20px;">Configure sua bateria de estudos de alta performance.</p>
+
+        <label>Matéria / Assunto:</label>
+        <input type="text" id="subject-input" placeholder="Ex: Direito Constitucional - Direitos Fundamentais">
+
+        <div class="grid-2">
+            <button onclick="copyAIPrompt()" class="btn-secondary">🤖 Copiar Prompt para IA</button>
+            <button onclick="showHistory()" class="btn-secondary">📊 Ver Histórico</button>
+        </div>
+
+        <label>Cole o conteúdo (CSV com separador ';'):</label>
+        <textarea id="csv-input" rows="6" placeholder="Pergunta;Alternativa A;Alternativa B;Alternativa C;Alternativa D;A"></textarea>
+        
+        <label>Ou carregue um arquivo (.csv ou .txt):</label>
+        <input type="file" id="file-input" accept=".csv, .txt">
+
+        <button onclick="startQuiz()" style="margin-top: 10px;">🚀 Iniciar Bateria</button>
+    </div>
+
+    <div id="quiz-screen" class="card">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 15px; color: var(--text-muted);">
+            <span id="quiz-subject-display">Matéria</span>
+            <span id="quiz-progress">1/30</span>
+        </div>
+        
+        <div id="question-text" class="question-text">Texto da Pergunta</div>
+        
+        <div id="options-container">
+            <button class="option-btn" onclick="checkAnswer('A')"><span style="font-weight:bold;margin-right:10px;">A)</span><span id="opt-A"></span></button>
+            <button class="option-btn" onclick="checkAnswer('B')"><span style="font-weight:bold;margin-right:10px;">B)</span><span id="opt-B"></span></button>
+            <button class="option-btn" onclick="checkAnswer('C')"><span style="font-weight:bold;margin-right:10px;">C)</span><span id="opt-C"></span></button>
+            <button class="option-btn" onclick="checkAnswer('D')"><span style="font-weight:bold;margin-right:10px;">D)</span><span id="opt-D"></span></button>
+        </div>
+
+        <div id="feedback-area" class="feedback"></div>
+
+        <button id="next-btn" onclick="nextQuestion()" style="display:none; margin-top: 15px;">Próxima Questão ➡️</button>
+        <button id="finish-btn" onclick="finishQuiz()" class="btn-secondary" style="display:none; margin-top: 15px;">Finalizar e Salvar 💾</button>
+    </div>
+
+    <div id="history-screen" class="card">
+        <h2>📊 Histórico de Desempenho</h2>
+        <div id="history-list"></div>
+        <button onclick="backToSetup()" style="margin-top: 20px;">Voltar</button>
+    </div>
+</div>
+
+<script>
+    let questions = [];
+    let currentQIndex = 0;
+    let correctAnswers = 0;
+    let startTime = 0;
+    let currentSubject = "";
+
+    function copyAIPrompt() {
+        const subject = document.getElementById('subject-input').value || '[INSERIR NOME DA MATÉRIA]';
+        const prompt = `Atue como um examinador sênior de concursos públicos (estilo bancas como FGV, Cebraspe, FCC). Crie 30 questões de múltipla escolha INÉDITAS sobre o tema: ${subject}. O nível de dificuldade deve ser altíssimo, exigindo raciocínio e aplicação prática. Formate a saída ESTRITAMENTE em texto plano usando ponto e vírgula (;) como separador. Não inclua cabeçalhos, não coloque números antes da pergunta e não dê explicações. O formato de cada linha deve ser exatamente e unicamente:
+Pergunta;Texto da Alternativa A;Texto da Alternativa B;Texto da Alternativa C;Texto da Alternativa D;Letra Correta (A, B, C ou D)`;
+        
+        navigator.clipboard.writeText(prompt).then(() => {
+            alert('✅ Prompt copiado! Cole no Gemini, ChatGPT ou Claude.');
+        });
+    }
+
+    document.getElementById('file-input').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) { document.getElementById('csv-input').value = e.target.result; };
+        reader.readAsText(file);
+    });
+
+    function startQuiz() {
+        const rawData = document.getElementById('csv-input').value.trim();
+        currentSubject = document.getElementById('subject-input').value || "Assunto não definido";
+        
+        if (!rawData) { alert('Insira as questões ou carregue um arquivo!'); return; }
+
+        questions = [];
+        const lines = rawData.split('\n');
+        
+        for (let line of lines) {
+            if (!line.trim()) continue;
+            // Trata separação por ponto e vírgula
+            const parts = line.split(';');
+            if (parts.length >= 6) {
+                questions.push({
+                    pergunta: parts[0].trim(),
+                    A: parts[1].trim(),
+                    B: parts[2].trim(),
+                    C: parts[3].trim(),
+                    D: parts[4].trim(),
+                    correta: parts[5].trim().toUpperCase()
+                });
+            }
+        }
+
+        if (questions.length === 0) {
+            alert('Nenhuma questão válida encontrada. Verifique se usou ponto e vírgula (;) como separador.');
+            return;
+        }
+
+        document.getElementById('setup-screen').style.display = 'none';
+        document.getElementById('quiz-screen').style.display = 'block';
+        
+        currentQIndex = 0;
+        correctAnswers = 0;
+        startTime = new Date();
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        const q = questions[currentQIndex];
+        document.getElementById('quiz-subject-display').innerText = currentSubject;
+        document.getElementById('quiz-progress').innerText = `Questão ${currentQIndex + 1} de ${questions.length}`;
+        
+        document.getElementById('question-text').innerText = q.pergunta;
+        document.getElementById('opt-A').innerText = q.A;
+        document.getElementById('opt-B').innerText = q.B;
+        document.getElementById('opt-C').innerText = q.C;
+        document.getElementById('opt-D').innerText = q.D;
+
+        // Reset UI
+        const btns = document.querySelectorAll('.option-btn');
+        btns.forEach(btn => {
+            btn.className = 'option-btn';
+            btn.disabled = false;
+        });
+        
+        document.getElementById('feedback-area').style.display = 'none';
+        document.getElementById('next-btn').style.display = 'none';
+    }
+
+    function checkAnswer(selected) {
+        const q = questions[currentQIndex];
+        const isCorrect = selected === q.correta;
+        const btns = document.querySelectorAll('.option-btn');
+        
+        btns.forEach(btn => {
+            btn.disabled = true; // Block double clicking
+            const btnLetter = btn.getAttribute('onclick').match(/'([^']+)'/)[1];
+            if (btnLetter === q.correta) btn.classList.add('correct');
+            if (btnLetter === selected && !isCorrect) btn.classList.add('wrong');
+        });
+
+        const feedback = document.getElementById('feedback-area');
+        feedback.style.display = 'block';
+        
+        if (isCorrect) {
+            feedback.className = 'feedback success';
+            feedback.innerHTML = '✅ Resposta Correta!';
+            correctAnswers++;
+        } else {
+            feedback.className = 'feedback error';
+            feedback.innerHTML = `❌ Incorreto. A resposta certa era a letra <strong>${q.correta}</strong>.`;
+        }
+
+        if (currentQIndex < questions.length - 1) {
+            document.getElementById('next-btn').style.display = 'block';
+        } else {
+            document.getElementById('finish-btn').style.display = 'block';
+        }
+    }
+
+    function nextQuestion() {
+        currentQIndex++;
+        loadQuestion();
+    }
+
+    function finishQuiz() {
+        const endTime = new Date();
+        const timeDiff = Math.round((endTime - startTime) / 1000);
+        const mins = Math.floor(timeDiff / 60);
+        const secs = timeDiff % 60;
+        const score = Math.round((correctAnswers / questions.length) * 100);
+
+        const record = {
+            data: new Date().toLocaleDateString(),
+            materia: currentSubject,
+            acertos: correctAnswers,
+            total: questions.length,
+            percentual: score,
+            tempo: `${mins}m ${secs}s`
+        };
+
+        let history = JSON.parse(localStorage.getItem('quizHistory') || '[]');
+        history.push(record);
+        localStorage.setItem('quizHistory', JSON.stringify(history));
+
+        alert(`Bateria finalizada!\nAcertos: ${correctAnswers}/${questions.length} (${score}%)\nTempo: ${mins}m ${secs}s`);
+        document.getElementById('quiz-screen').style.display = 'none';
+        document.getElementById('finish-btn').style.display = 'none';
+        document.getElementById('setup-screen').style.display = 'block';
+    }
+
+    function showHistory() {
+        const history = JSON.parse(localStorage.getItem('quizHistory') || '[]');
+        const listDiv = document.getElementById('history-list');
+        
+        if (history.length === 0) {
+            listDiv.innerHTML = '<p style="color:var(--text-muted);">Nenhum histórico registrado ainda.</p>';
+        } else {
+            listDiv.innerHTML = history.reverse().map(h => `
+                <div class="history-item">
+                    <strong>${h.materia}</strong>
+                    <div class="history-stats">
+                        <span>Data: ${h.data}</span>
+                        <span style="color: ${h.percentual >= 80 ? 'var(--success)' : (h.percentual >= 60 ? 'orange' : 'var(--danger)')}">
+                            Acerto: ${h.percentual}% (${h.acertos}/${h.total})
+                        </span>
+                        <span>Tempo: ${h.tempo}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        document.getElementById('setup-screen').style.display = 'none';
+        document.getElementById('history-screen').style.display = 'block';
+    }
+
+    function backToSetup() {
+        document.getElementById('history-screen').style.display = 'none';
+        document.getElementById('setup-screen').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
